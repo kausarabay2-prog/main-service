@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import com.bitlab.main_service.config.SecurityConfig;
+import com.bitlab.main_service.config.SecurityErrorHandler;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -35,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ChapterController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, SecurityErrorHandler.class})
 @WithMockUser(roles = "ADMIN")
 class ChapterControllerTest {
 

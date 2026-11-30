@@ -17,15 +17,19 @@ services:
       retries: 10
 
   main-service:
-    image: kakon775/lms-main-service:1.2
+    build: .
+    image: kakon775/lms-main-service:1.3
     container_name: lms-main-service
     depends_on:
       postgres:
         condition: service_healthy
+      keycloak:
+        condition: service_started
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/lms
       SPRING_DATASOURCE_USERNAME: lms
       SPRING_DATASOURCE_PASSWORD: lms
+      KEYCLOAK_SERVER_URL: http://keycloak:8080
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/lms/protocol/openid-connect/certs
       SERVER_PORT: "8080"
     ports:
@@ -65,28 +69,7 @@ services:
     volumes:
       - ./keycloak/lms-realm.json:/opt/keycloak/data/import/lms-realm.json:ro
 
-  keycloak-init:
-    image: postgres:16
-    container_name: lms-keycloak-init
-    depends_on:
-      keycloak-db:
-        condition: service_healthy
-      keycloak:
-        condition: service_started
-    environment:
-      PGHOST: keycloak-db
-      PGUSER: keycloak
-      PGPASSWORD: keycloak
-      PGDATABASE: keycloak
-    volumes:
-      - ./keycloak/insert.sql:/insert.sql:ro
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        until psql -tAc "SELECT 1 FROM realm WHERE name = 'lms'" 2>/dev/null | grep -q 1; do echo "waiting for realm lms..."; sleep 3; done
-        psql -v ON_ERROR_STOP=1 -f /insert.sql
-    restart: "no"
 volumes:
   lms-pgdata:
   keycloak-pgdata:
+

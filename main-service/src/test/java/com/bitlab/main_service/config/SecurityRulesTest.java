@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({CourseController.class, MeController.class})
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, SecurityErrorHandler.class})
 class SecurityRulesTest {
 
     @Autowired

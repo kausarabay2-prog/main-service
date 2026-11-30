@@ -50,6 +50,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request, null);
     }
 
+    @ExceptionHandler(InvalidCredentailsExeption.class)
+    public ResponseEntity<Object> handleInvalidCredentails(InvalidCredentailsExeption ex, WebRequest request){
+        return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(AuthServiceUnavailabeException.class)
+    public ResponseEntity<Object> handleAuthUnavailable(AuthServiceUnavailabeException ex, WebRequest request){
+        log.error("Keycloak in unavailable" , ex);
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, null);
+    }
+
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
                                                                   HttpHeaders headers,
