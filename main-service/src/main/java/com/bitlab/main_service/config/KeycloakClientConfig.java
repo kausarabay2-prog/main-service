@@ -6,7 +6,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@EnableConfigurationProperties(KeycloakProperties.class)
+@EnableConfigurationProperties(
+        {KeycloakProperties.class, KeycloakAdminProperties.class})
 public class KeycloakClientConfig {
 
     @Bean

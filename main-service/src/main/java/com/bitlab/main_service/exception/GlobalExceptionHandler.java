@@ -54,6 +54,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleInvalidCredentails(InvalidCredentailsExeption ex, WebRequest request){
         return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request, null);
     }
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<Object> handleUserNotFound(UserNotFoundException ex, WebRequest request) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage(), request, null);
+    }
 
     @ExceptionHandler(AuthServiceUnavailabeException.class)
     public ResponseEntity<Object> handleAuthUnavailable(AuthServiceUnavailabeException ex, WebRequest request){
@@ -70,6 +74,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ex.getBindingResult().getFieldErrors()
                 .forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
         return build(HttpStatus.BAD_REQUEST, "Validation failed", request, errors);
+    }
+    @ExceptionHandler(UserAlreadyExistsException.class)
+    public ResponseEntity<Object> handleUserExists(UserAlreadyExistsException ex, WebRequest request) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), request, null);
     }
 
     /**
@@ -107,5 +115,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .validationErrors(validationErrors)
                 .build();
         return ResponseEntity.status(status).body(body);
+
     }
 }
