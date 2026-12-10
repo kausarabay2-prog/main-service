@@ -1,9 +1,9 @@
 package com.bitlab.main_service.service;
 
 import com.bitlab.main_service.dto.ChapterDto;
+import com.bitlab.main_service.dto.CreateChapterRequest;
 import com.bitlab.main_service.entity.Chapter;
 import com.bitlab.main_service.entity.Course;
-import com.bitlab.main_service.exception.BadRequestException;
 import com.bitlab.main_service.exception.ResourceNotFoundException;
 import com.bitlab.main_service.mapper.ChapterMapper;
 import com.bitlab.main_service.repository.ChapterRepository;
@@ -29,7 +29,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -128,7 +127,7 @@ class ChapterServiceTest {
 
     @Test
     @DisplayName("create saves the chapter and links it to its course")
-    void create_validDto_savesChapterWithCourse() {
+    void create_validRequest_savesChapterWithCourse() {
         Course course = course(1L);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
         when(chapterRepository.save(any(Chapter.class))).thenAnswer(invocation -> {
@@ -136,14 +135,14 @@ class ChapterServiceTest {
             saved.setId(10L);
             return saved;
         });
-        ChapterDto request = ChapterDto.builder()
-                .name("Loops").description("About loops").order(3).courseId(1L).build();
+        CreateChapterRequest request = new CreateChapterRequest("Loops", "About loops", 3, 1L);
 
         ChapterDto result = chapterService.create(request);
 
         ArgumentCaptor<Chapter> captor = ArgumentCaptor.forClass(Chapter.class);
         verify(chapterRepository).save(captor.capture());
         assertEquals("Loops", captor.getValue().getName());
+        assertEquals("About loops", captor.getValue().getDescription());
         assertEquals(3, captor.getValue().getOrder());
         assertSame(course, captor.getValue().getCourse());
         assertEquals(10L, result.getId());
@@ -151,20 +150,10 @@ class ChapterServiceTest {
     }
 
     @Test
-    @DisplayName("create throws BadRequestException when courseId is missing")
-    void create_withoutCourseId_throwsBadRequest() {
-        ChapterDto request = ChapterDto.builder().name("Loops").order(3).build();
-
-        assertThrows(BadRequestException.class, () -> chapterService.create(request));
-
-        verifyNoInteractions(courseRepository, chapterRepository);
-    }
-
-    @Test
     @DisplayName("create throws ResourceNotFoundException when the course does not exist")
     void create_missingCourse_throwsNotFound() {
         when(courseRepository.findById(99L)).thenReturn(Optional.empty());
-        ChapterDto request = ChapterDto.builder().name("Loops").order(3).courseId(99L).build();
+        CreateChapterRequest request = new CreateChapterRequest("Loops", null, 3, 99L);
 
         assertThrows(ResourceNotFoundException.class, () -> chapterService.create(request));
 

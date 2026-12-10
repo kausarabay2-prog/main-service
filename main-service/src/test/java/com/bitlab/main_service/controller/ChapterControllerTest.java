@@ -1,7 +1,9 @@
 package com.bitlab.main_service.controller;
 
+import com.bitlab.main_service.config.SecurityConfig;
+import com.bitlab.main_service.config.SecurityErrorHandler;
 import com.bitlab.main_service.dto.ChapterDto;
-import com.bitlab.main_service.exception.BadRequestException;
+import com.bitlab.main_service.dto.CreateChapterRequest;
 import com.bitlab.main_service.exception.ResourceNotFoundException;
 import com.bitlab.main_service.service.ChapterService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,12 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import com.bitlab.main_service.config.SecurityConfig;
-import com.bitlab.main_service.config.SecurityErrorHandler;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -116,8 +117,8 @@ class ChapterControllerTest {
     @Test
     @DisplayName("POST /api/chapters returns 201 and the created chapter")
     void create_validBody_returns201() throws Exception {
-        when(chapterService.create(any(ChapterDto.class))).thenReturn(chapter(10L, "Loops", 3));
-        ChapterDto request = ChapterDto.builder().name("Loops").order(3).courseId(1L).build();
+        when(chapterService.create(any(CreateChapterRequest.class))).thenReturn(chapter(10L, "Loops", 3));
+        CreateChapterRequest request = new CreateChapterRequest("Loops", null, 3, 1L);
 
         mockMvc.perform(post("/api/chapters")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -131,7 +132,7 @@ class ChapterControllerTest {
     @Test
     @DisplayName("POST /api/chapters returns 400 with validation errors for a blank name and a wrong order")
     void create_invalidBody_returns400() throws Exception {
-        ChapterDto request = ChapterDto.builder().name("").order(0).courseId(1L).build();
+        CreateChapterRequest request = new CreateChapterRequest("", null, 0, 1L);
 
         mockMvc.perform(post("/api/chapters")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -141,27 +142,30 @@ class ChapterControllerTest {
                 .andExpect(jsonPath("$.validationErrors.name").exists())
                 .andExpect(jsonPath("$.validationErrors.order").exists());
 
-        verify(chapterService, never()).create(any(ChapterDto.class));
+        verify(chapterService, never()).create(any(CreateChapterRequest.class));
     }
 
     @Test
-    @DisplayName("POST /api/chapters returns 400 when the service reports a bad request")
+    @DisplayName("POST /api/chapters returns 400 when courseId is missing")
     void create_withoutCourseId_returns400() throws Exception {
-        when(chapterService.create(any(ChapterDto.class))).thenThrow(new BadRequestException("courseId is required"));
-        ChapterDto request = ChapterDto.builder().name("Loops").order(3).build();
+        CreateChapterRequest request = new CreateChapterRequest("Loops", null, 3, null);
 
         mockMvc.perform(post("/api/chapters")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("courseId is required"));
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.validationErrors.courseId").exists());
+
+        verify(chapterService, never()).create(any(CreateChapterRequest.class));
     }
 
     @Test
     @DisplayName("POST /api/chapters returns 404 when the course does not exist")
     void create_missingCourse_returns404() throws Exception {
-        when(chapterService.create(any(ChapterDto.class))).thenThrow(new ResourceNotFoundException("Course", 99L));
-        ChapterDto request = ChapterDto.builder().name("Loops").order(3).courseId(99L).build();
+        when(chapterService.create(any(CreateChapterRequest.class)))
+                .thenThrow(new ResourceNotFoundException("Course", 99L));
+        CreateChapterRequest request = new CreateChapterRequest("Loops", null, 3, 99L);
 
         mockMvc.perform(post("/api/chapters")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -185,7 +189,8 @@ class ChapterControllerTest {
     @Test
     @DisplayName("PUT /api/chapters/{id} returns 404 when the chapter does not exist")
     void update_missing_returns404() throws Exception {
-        when(chapterService.update(eq(99L), any(ChapterDto.class))).thenThrow(new ResourceNotFoundException("Chapter", 99L));
+        when(chapterService.update(eq(99L), any(ChapterDto.class)))
+                .thenThrow(new ResourceNotFoundException("Chapter", 99L));
         ChapterDto request = ChapterDto.builder().name("New name").order(2).build();
 
         mockMvc.perform(put("/api/chapters/99")
@@ -210,5 +215,57 @@ class ChapterControllerTest {
 
         mockMvc.perform(delete("/api/chapters/99"))
                 .andExpect(status().isNotFound());
+    }
+
+    // ------------------------------------------------------- access (LT16)
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("POST /api/chapters returns 403 for a non-admin user")
+    void create_asUser_returns403() throws Exception {
+        CreateChapterRequest request = new CreateChapterRequest("Loops", null, 3, 1L);
+
+        mockMvc.perform(post("/api/chapters")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        verify(chapterService, never()).create(any(CreateChapterRequest.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("PUT /api/chapters/{id} returns 403 for a non-admin user")
+    void update_asUser_returns403() throws Exception {
+        ChapterDto request = ChapterDto.builder().name("New name").order(2).build();
+
+        mockMvc.perform(put("/api/chapters/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        verify(chapterService, never()).update(anyLong(), any(ChapterDto.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("DELETE /api/chapters/{id} returns 403 for a non-admin user")
+    void delete_asUser_returns403() throws Exception {
+        mockMvc.perform(delete("/api/chapters/10"))
+                .andExpect(status().isForbidden());
+
+        verify(chapterService, never()).delete(anyLong());
+    }
+
+    @Test
+    @WithAnonymousUser
+    @DisplayName("POST /api/chapters returns 401 without a token")
+    void create_withoutToken_returns401() throws Exception {
+        CreateChapterRequest request = new CreateChapterRequest("Loops", null, 3, 1L);
+
+        mockMvc.perform(post("/api/chapters")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
     }
 }

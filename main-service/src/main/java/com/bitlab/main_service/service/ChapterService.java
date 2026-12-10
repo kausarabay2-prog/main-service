@@ -1,9 +1,9 @@
 package com.bitlab.main_service.service;
 
 import com.bitlab.main_service.dto.ChapterDto;
+import com.bitlab.main_service.dto.CreateChapterRequest;
 import com.bitlab.main_service.entity.Chapter;
 import com.bitlab.main_service.entity.Course;
-import com.bitlab.main_service.exception.BadRequestException;
 import com.bitlab.main_service.exception.ResourceNotFoundException;
 import com.bitlab.main_service.mapper.ChapterMapper;
 import com.bitlab.main_service.repository.ChapterRepository;
@@ -46,16 +46,17 @@ public class ChapterService {
     }
 
     @Transactional
-    public ChapterDto create(ChapterDto dto) {
-        log.info("Creating new chapter");
-        log.debug("Chapter data: {}", dto);
-        if (dto.getCourseId() == null) {
-            throw new BadRequestException("courseId is required");
-        }
-        Course course = courseRepository.findById(dto.getCourseId())
-                .orElseThrow(() -> new ResourceNotFoundException("Course", dto.getCourseId()));
-        Chapter chapter = chapterMapper.toEntity(dto);
+    public ChapterDto create(CreateChapterRequest request) {
+        log.info("Creating chapter: courseId={}", request.courseId());
+        Course course = courseRepository.findById(request.courseId())
+                .orElseThrow(() -> new ResourceNotFoundException("Course", request.courseId()));
+
+        Chapter chapter = new Chapter();
+        chapter.setName(request.name());
+        chapter.setDescription(request.description());
+        chapter.setOrder(request.order());
         chapter.setCourse(course);
+
         Chapter saved = chapterRepository.save(chapter);
         log.info("Chapter created: id={}", saved.getId());
         return chapterMapper.toDto(saved);
