@@ -62,11 +62,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/chapters/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET,    "/api/chapters/**").authenticated()
 
-                        // lessons
+                        // lessons (LT17)
                         .requestMatchers(HttpMethod.POST,   "/api/lessons").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT,    "/api/lessons/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/lessons/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET,    "/api/lessons/**").authenticated()
+
+                        // files (LT18)
+                        .requestMatchers(HttpMethod.POST, "/api/files").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET,  "/api/files/**").authenticated()
 
                         // everything else under /api
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()

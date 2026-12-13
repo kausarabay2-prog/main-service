@@ -73,7 +73,7 @@ services:
       - ./keycloak/lms-realm.json:/opt/keycloak/data/import/lms-realm.json:ro
 
   lms-minio:
-    image: minio/minio:latest
+    image: pgsty/silo:latest
     container_name: lms-minio
     command: server /data --console-address ":9001"
     environment:
@@ -91,7 +91,7 @@ services:
       retries: 10
 
   minio-init:
-    image: minio/mc:latest
+    image: pgsty/mc:latest
     depends_on:
       lms-minio:
         condition: service_healthy
