@@ -17,12 +17,13 @@
 	<name>main-service</name>
 	<description>BITLAB ACADEMY LMS - Main Service</description>
 
+
 	<properties>
 		<java.version>21</java.version>
 		<mapstruct.version>1.5.5.Final</mapstruct.version>
 		<springdoc.version>2.6.0</springdoc.version>
+		<minio.version>8.5.12</minio.version>
 	</properties>
-
 	<dependencies>
 		<!-- Web + Data -->
 		<dependency>
@@ -66,6 +67,13 @@
 			<version>${springdoc.version}</version>
 		</dependency>
 
+		<!-- File storage: MinIO (S3) (LT18) -->
+		<dependency>
+			<groupId>io.minio</groupId>
+			<artifactId>minio</artifactId>
+			<version>${minio.version}</version>
+		</dependency>
+
 		<!-- Lombok + MapStruct -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>
@@ -90,6 +98,7 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
+
 
 	<build>
 		<finalName>main-service</finalName>

@@ -228,5 +228,6 @@ class LessonServiceTest {
         assertThrows(ResourceNotFoundException.class, () -> lessonService.delete(99L));
 
         verify(lessonRepository, never()).deleteById(anyLong());
+
     }
 }

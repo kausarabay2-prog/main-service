@@ -1,13 +1,15 @@
 package com.bitlab.main_service.controller;
 
-import com.bitlab.main_service.dto.LessonDto;
+import com.bitlab.main_service.dto.CreateLessonRequest;
 import com.bitlab.main_service.dto.ErrorResponse;
+import com.bitlab.main_service.dto.LessonDto;
 import com.bitlab.main_service.service.LessonService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,7 @@ import java.util.List;
 @RequestMapping("/api/lessons")
 @RequiredArgsConstructor
 @Tag(name = "Lessons", description = "Manage lessons of chapters")
+@SecurityRequirement(name = "bearerAuth")
 public class LessonController {
 
     private final LessonService lessonService;
@@ -53,18 +56,18 @@ public class LessonController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a lesson (chapterId is required)")
+    @Operation(summary = "Create a lesson (admin only, chapterId is required)")
     @ApiResponse(responseCode = "201", description = "Lesson created")
     @ApiResponse(responseCode = "400", description = "Validation failed",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(responseCode = "404", description = "Chapter not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<LessonDto> create(@Valid @RequestBody LessonDto dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(lessonService.create(dto));
+    public ResponseEntity<LessonDto> create(@Valid @RequestBody CreateLessonRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(lessonService.create(request));
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update a lesson (the chapter of a lesson does not change)")
+    @Operation(summary = "Update a lesson (admin only, the chapter of a lesson does not change)")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "Validation failed",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -75,7 +78,7 @@ public class LessonController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete a lesson")
+    @Operation(summary = "Delete a lesson (admin only)")
     @ApiResponse(responseCode = "204", description = "Lesson deleted")
     @ApiResponse(responseCode = "404", description = "Lesson not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

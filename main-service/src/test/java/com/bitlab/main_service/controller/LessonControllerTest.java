@@ -1,7 +1,9 @@
 package com.bitlab.main_service.controller;
 
+import com.bitlab.main_service.config.SecurityConfig;
+import com.bitlab.main_service.config.SecurityErrorHandler;
+import com.bitlab.main_service.dto.CreateLessonRequest;
 import com.bitlab.main_service.dto.LessonDto;
-import com.bitlab.main_service.exception.BadRequestException;
 import com.bitlab.main_service.exception.ResourceNotFoundException;
 import com.bitlab.main_service.service.LessonService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,12 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import com.bitlab.main_service.config.SecurityConfig;
-import com.bitlab.main_service.config.SecurityErrorHandler;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -116,22 +117,24 @@ class LessonControllerTest {
     @Test
     @DisplayName("POST /api/lessons returns 201 and the created lesson")
     void create_validBody_returns201() throws Exception {
-        when(lessonService.create(any(LessonDto.class))).thenReturn(lesson(20L, "Lecture for Loops", 1));
-        LessonDto request = LessonDto.builder()
-                .name("Lecture for Loops").content("Loops repeat code.").order(1).chapterId(5L).build();
+        when(lessonService.create(any(CreateLessonRequest.class)))
+                .thenReturn(lesson(20L, "Lecture for Loops", 1));
+        CreateLessonRequest request =
+                new CreateLessonRequest("Lecture for Loops", "About loops", "Loops repeat code.", 1, 5L);
 
         mockMvc.perform(post("/api/lessons")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(20))
-                .andExpect(jsonPath("$.name").value("Lecture for Loops"));
+                .andExpect(jsonPath("$.name").value("Lecture for Loops"))
+                .andExpect(jsonPath("$.chapterId").value(5));
     }
 
     @Test
     @DisplayName("POST /api/lessons returns 400 with validation errors for a blank name and a wrong order")
     void create_invalidBody_returns400() throws Exception {
-        LessonDto request = LessonDto.builder().name("").order(0).chapterId(5L).build();
+        CreateLessonRequest request = new CreateLessonRequest("", null, null, 0, 5L);
 
         mockMvc.perform(post("/api/lessons")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -141,27 +144,30 @@ class LessonControllerTest {
                 .andExpect(jsonPath("$.validationErrors.name").exists())
                 .andExpect(jsonPath("$.validationErrors.order").exists());
 
-        verify(lessonService, never()).create(any(LessonDto.class));
+        verify(lessonService, never()).create(any(CreateLessonRequest.class));
     }
 
     @Test
-    @DisplayName("POST /api/lessons returns 400 when the service reports a bad request")
+    @DisplayName("POST /api/lessons returns 400 when chapterId is missing")
     void create_withoutChapterId_returns400() throws Exception {
-        when(lessonService.create(any(LessonDto.class))).thenThrow(new BadRequestException("chapterId is required"));
-        LessonDto request = LessonDto.builder().name("Lecture for Loops").order(1).build();
+        CreateLessonRequest request = new CreateLessonRequest("Lecture for Loops", null, null, 1, null);
 
         mockMvc.perform(post("/api/lessons")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("chapterId is required"));
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.validationErrors.chapterId").exists());
+
+        verify(lessonService, never()).create(any(CreateLessonRequest.class));
     }
 
     @Test
     @DisplayName("POST /api/lessons returns 404 when the chapter does not exist")
     void create_missingChapter_returns404() throws Exception {
-        when(lessonService.create(any(LessonDto.class))).thenThrow(new ResourceNotFoundException("Chapter", 99L));
-        LessonDto request = LessonDto.builder().name("Lecture for Loops").order(1).chapterId(99L).build();
+        when(lessonService.create(any(CreateLessonRequest.class)))
+                .thenThrow(new ResourceNotFoundException("Chapter", 99L));
+        CreateLessonRequest request = new CreateLessonRequest("Lecture for Loops", null, null, 1, 99L);
 
         mockMvc.perform(post("/api/lessons")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -185,7 +191,8 @@ class LessonControllerTest {
     @Test
     @DisplayName("PUT /api/lessons/{id} returns 404 when the lesson does not exist")
     void update_missing_returns404() throws Exception {
-        when(lessonService.update(eq(99L), any(LessonDto.class))).thenThrow(new ResourceNotFoundException("Lesson", 99L));
+        when(lessonService.update(eq(99L), any(LessonDto.class)))
+                .thenThrow(new ResourceNotFoundException("Lesson", 99L));
         LessonDto request = LessonDto.builder().name("New name").order(2).build();
 
         mockMvc.perform(put("/api/lessons/99")
@@ -210,5 +217,59 @@ class LessonControllerTest {
 
         mockMvc.perform(delete("/api/lessons/99"))
                 .andExpect(status().isNotFound());
+    }
+
+    // ------------------------------------------------------- access (LT17)
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("POST /api/lessons returns 403 for a non-admin user")
+    void create_asUser_returns403() throws Exception {
+        CreateLessonRequest request = new CreateLessonRequest("Lecture for Loops", null, null, 1, 5L);
+
+        mockMvc.perform(post("/api/lessons")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        verify(lessonService, never()).create(any(CreateLessonRequest.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("PUT /api/lessons/{id} returns 403 for a non-admin user")
+    void update_asUser_returns403() throws Exception {
+        LessonDto request = LessonDto.builder().name("New name").order(2).build();
+
+        mockMvc.perform(put("/api/lessons/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        verify(lessonService, never()).update(anyLong(), any(LessonDto.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("DELETE /api/lessons/{id} returns 403 for a non-admin user")
+    void delete_asUser_returns403() throws Exception {
+        mockMvc.perform(delete("/api/lessons/1"))
+                .andExpect(status().isForbidden());
+
+        verify(lessonService, never()).delete(anyLong());
+    }
+
+    @Test
+    @WithAnonymousUser
+    @DisplayName("POST /api/lessons returns 401 without a token")
+    void create_withoutToken_returns401() throws Exception {
+        CreateLessonRequest request = new CreateLessonRequest("Lecture for Loops", null, null, 1, 5L);
+
+        mockMvc.perform(post("/api/lessons")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
+
+        verify(lessonService, never()).create(any(CreateLessonRequest.class));
     }
 }

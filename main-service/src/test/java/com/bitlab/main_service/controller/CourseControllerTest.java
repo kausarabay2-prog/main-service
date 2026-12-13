@@ -1,5 +1,7 @@
 package com.bitlab.main_service.controller;
 
+import com.bitlab.main_service.config.SecurityConfig;
+import com.bitlab.main_service.config.SecurityErrorHandler;
 import com.bitlab.main_service.dto.CourseDto;
 import com.bitlab.main_service.exception.ResourceNotFoundException;
 import com.bitlab.main_service.service.CourseService;
@@ -9,18 +11,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import com.bitlab.main_service.config.SecurityConfig;
-import com.bitlab.main_service.config.SecurityErrorHandler;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -202,5 +204,70 @@ class CourseControllerTest {
         mockMvc.perform(delete("/api/courses/99"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    // ------------------------------------------------------- access (LT15)
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("POST /api/courses returns 403 for a non-admin user")
+    void create_asUser_returns403() throws Exception {
+        CourseDto request = CourseDto.builder().name("Java Developer").description("Java course").build();
+
+        mockMvc.perform(post("/api/courses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        verify(courseService, never()).create(any(CourseDto.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("PUT /api/courses/{id} returns 403 for a non-admin user")
+    void update_asUser_returns403() throws Exception {
+        CourseDto request = CourseDto.builder().name("New name").build();
+
+        mockMvc.perform(put("/api/courses/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        verify(courseService, never()).update(anyLong(), any(CourseDto.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("DELETE /api/courses/{id} returns 403 for a non-admin user")
+    void delete_asUser_returns403() throws Exception {
+        mockMvc.perform(delete("/api/courses/1"))
+                .andExpect(status().isForbidden());
+
+        verify(courseService, never()).delete(anyLong());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    @DisplayName("GET /api/courses returns 200 for a non-admin user")
+    void getAll_asUser_returns200() throws Exception {
+        when(courseService.getAll()).thenReturn(List.of(course(1L, "Java Developer")));
+
+        mockMvc.perform(get("/api/courses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    @WithAnonymousUser
+    @DisplayName("POST /api/courses returns 401 without a token")
+    void create_withoutToken_returns401() throws Exception {
+        CourseDto request = CourseDto.builder().name("Java Developer").build();
+
+        mockMvc.perform(post("/api/courses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
+
+        verify(courseService, never()).create(any(CourseDto.class));
     }
 }

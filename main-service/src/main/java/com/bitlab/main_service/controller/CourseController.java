@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ import java.util.List;
 @RequestMapping("/api/courses")
 @RequiredArgsConstructor
 @Tag(name = "Courses", description = "Manage courses")
+@SecurityRequirement(name = "bearerAuth")
 public class CourseController {
 
     private final CourseService courseService;
@@ -48,7 +50,7 @@ public class CourseController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a course")
+    @Operation(summary = "Create a course (admin only)")
     @ApiResponse(responseCode = "201", description = "Course created")
     @ApiResponse(responseCode = "400", description = "Validation failed",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -57,7 +59,7 @@ public class CourseController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update a course")
+    @Operation(summary = "Update a course (admin only)")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "Validation failed",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -68,7 +70,7 @@ public class CourseController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete a course together with its chapters and lessons")
+    @Operation(summary = "Delete a course together with its chapters and lessons (admin only)")
     @ApiResponse(responseCode = "204", description = "Course deleted")
     @ApiResponse(responseCode = "404", description = "Course not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

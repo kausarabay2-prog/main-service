@@ -257,6 +257,7 @@ class ChapterControllerTest {
         verify(chapterService, never()).delete(anyLong());
     }
 
+
     @Test
     @WithAnonymousUser
     @DisplayName("POST /api/chapters returns 401 without a token")
@@ -267,5 +268,7 @@ class ChapterControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized());
+
+
     }
 }

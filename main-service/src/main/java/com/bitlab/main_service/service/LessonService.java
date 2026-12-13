@@ -1,5 +1,6 @@
 package com.bitlab.main_service.service;
 
+import com.bitlab.main_service.dto.CreateLessonRequest;
 import com.bitlab.main_service.dto.LessonDto;
 import com.bitlab.main_service.entity.Chapter;
 import com.bitlab.main_service.entity.Lesson;
@@ -56,6 +57,24 @@ public class LessonService {
                 .orElseThrow(() -> new ResourceNotFoundException("Chapter", dto.getChapterId()));
         Lesson lesson = lessonMapper.toEntity(dto);
         lesson.setChapter(chapter);
+        Lesson saved = lessonRepository.save(lesson);
+        log.info("Lesson created: id={}", saved.getId());
+        return lessonMapper.toDto(saved);
+    }
+
+    @Transactional
+    public LessonDto create(CreateLessonRequest request) {
+        log.info("Creating lesson: chapterId={}", request.chapterId());
+        Chapter chapter = chapterRepository.findById(request.chapterId())
+                .orElseThrow(() -> new ResourceNotFoundException("Chapter", request.chapterId()));
+
+        Lesson lesson = new Lesson();
+        lesson.setName(request.name());
+        lesson.setDescription(request.description());
+        lesson.setContent(request.content());
+        lesson.setOrder(request.order());
+        lesson.setChapter(chapter);
+
         Lesson saved = lessonRepository.save(lesson);
         log.info("Lesson created: id={}", saved.getId());
         return lessonMapper.toDto(saved);

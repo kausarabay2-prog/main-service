@@ -1,6 +1,7 @@
 package com.bitlab.main_service.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,6 +16,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/me")
 @Tag(name = "Me", description = "The current user taken from the Keycloak token")
+@SecurityRequirement(name = "bearerAuth")
 public class MeController {
 
     @GetMapping
@@ -24,6 +26,6 @@ public class MeController {
                 .map(GrantedAuthority::getAuthority)
                 .sorted()
                 .toList();
-        return Map.of("username", user.getUsername(), "authorities", authorities );
-
-    }}
+        return Map.of("username", user.getUsername(), "authorities", authorities);
+    }
+}
