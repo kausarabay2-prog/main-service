@@ -39,6 +39,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null, ex);
     }
 
+
     @ExceptionHandler(PropertyReferenceException.class)
     public ResponseEntity<Object> handleInvalidSort(PropertyReferenceException ex, WebRequest request) {
         return build(HttpStatus.BAD_REQUEST, "Invalid sort property: " + ex.getPropertyName(), request, null, ex);
