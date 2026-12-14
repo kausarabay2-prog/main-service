@@ -27,12 +27,15 @@ services:
         condition: service_started
       lms-minio:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/lms
       SPRING_DATASOURCE_USERNAME: lms
       SPRING_DATASOURCE_PASSWORD: lms
       KEYCLOAK_SERVER_URL: http://keycloak:8080
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/lms/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/lms
       MINIO_URL: http://lms-minio:9000
       SERVER_PORT: "8080"
     ports:

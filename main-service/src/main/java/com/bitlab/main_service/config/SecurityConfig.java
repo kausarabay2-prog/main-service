@@ -14,8 +14,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -86,10 +91,32 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Besides the signature, validates: expiry (exp/nbf), the issuer (iss) and the
+     * authorized party (azp), so that only tokens issued by our Keycloak realm
+     * to our client are accepted.
+     */
     @Bean
-    JwtDecoder jwtDecoder(@Value("${keycloak.jwk-set-uri:http://localhost:8081/realms/lms/protocol/openid-connect/certs}")
-                          String jwkSetUri) {
-        return NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+    JwtDecoder jwtDecoder(
+            @Value("${keycloak.jwk-set-uri:http://localhost:8081/realms/lms/protocol/openid-connect/certs}")
+            String jwkSetUri,
+            @Value("${keycloak.issuer-uri:http://localhost:8081/realms/lms}")
+            String issuerUri,
+            @Value("${keycloak.client-id:lms-main-service}")
+            String clientId) {
+
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+
+        OAuth2TokenValidator<Jwt> azpValidator = jwt ->
+                clientId.equals(jwt.getClaimAsString("azp"))
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(
+                        new OAuth2Error("invalid_token", "Invalid authorized party (azp)", null));
+
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuerUri),
+                azpValidator));
+        return decoder;
     }
 
     // NOT a @Bean: Spring Boot cannot resolve the generic types of a lambda Converter bean
