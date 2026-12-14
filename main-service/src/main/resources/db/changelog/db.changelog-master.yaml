@@ -13,3 +13,5 @@ databaseChangeLog:
       file: db/changelog/changes/006-insert-java-lessons.yaml
   - include:
       file: db/changelog/changes/007-insert-python-lessons.yaml
+  - include:
+      file: db/changelog/changes/008-create-attachment-table.yaml
